@@ -10,6 +10,7 @@ import {
   mdiEye,
   mdiInformationOutline,
   mdiMotionPlayOutline,
+  mdiPencil,
   mdiPlay,
   mdiPlaylistEdit,
   mdiTag,
@@ -262,6 +263,11 @@ export class HaSceneEditor extends PreventUnsavedMixin(
               `ui.panel.config.scene.picker.${this._getCategory(this._entityRegistryEntries, this._scene?.entity_id) ? "edit_category" : "assign_category"}`
             )}
             <ha-svg-icon slot="graphic" .path=${mdiTag}></ha-svg-icon>
+          </ha-list-item>
+
+          <ha-list-item graphic="icon" .disabled=${!this.sceneId}>
+            ${this.hass.localize("ui.panel.config.scene.editor.rename")}
+            <ha-svg-icon slot="graphic" .path=${mdiPencil}></ha-svg-icon>
           </ha-list-item>
 
           <ha-list-item graphic="icon">
@@ -639,6 +645,9 @@ export class HaSceneEditor extends PreventUnsavedMixin(
         this._editCategory(this._scene!);
         break;
       case 4:
+        this._promptSceneRename();
+        break;
+      case 5:
         if (this._mode === "yaml") {
           this._initEntities(this._config!);
           this._exitYamlMode();
@@ -646,10 +655,10 @@ export class HaSceneEditor extends PreventUnsavedMixin(
           this._enterYamlMode();
         }
         break;
-      case 5:
+      case 6:
         this._duplicate();
         break;
-      case 6:
+      case 7:
         this._deleteTapped();
         break;
     }
@@ -1208,6 +1217,38 @@ export class HaSceneEditor extends PreventUnsavedMixin(
     showAssignCategoryDialog(this, {
       scope: "scene",
       entityReg,
+    });
+  }
+
+  private async _promptSceneRename(): Promise<boolean> {
+    const entityRegEntry = this._scene
+      ? this._entityRegistryEntries.find(
+          (reg) => reg.entity_id === this._scene!.entity_id
+        )
+      : undefined;
+
+    return new Promise((resolve) => {
+      showSceneSaveDialog(this, {
+        config: this._config!,
+        domain: "scene",
+        entityRegistryEntry: entityRegEntry,
+        entityRegistryUpdate:
+          this._updatedAreaId !== undefined
+            ? {
+                area: this._updatedAreaId || "",
+                labels: entityRegEntry?.labels || [],
+                category: entityRegEntry?.categories.scene || "",
+              }
+            : undefined,
+        updateConfig: async (newConfig, entityRegistryUpdate) => {
+          this._config = newConfig;
+          this._updatedAreaId = entityRegistryUpdate.area || null;
+          this._dirty = true;
+          this.requestUpdate();
+          resolve(true);
+        },
+        onClose: () => resolve(false),
+      });
     });
   }
 
